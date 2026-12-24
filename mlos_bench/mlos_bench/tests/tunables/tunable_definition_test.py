@@ -436,3 +436,95 @@ def test_bad_type() -> None:
     assert isinstance(config, dict)
     with pytest.raises(ValueError):
         Tunable(name="test_bad_type", config=config)
+
+
+@pytest.mark.parametrize("tunable_type", ["int", "float"])
+def test_quantized_range_validation(tunable_type: TunableValueTypeName) -> None:
+    """Opt into quantization checking while preserving regular and special values."""
+    tunable = Tunable(
+        name="test",
+        config={
+            "type": tunable_type,
+            "range": [2, 10],
+            "quantization_bins": 5,
+            "special": [-1, 3],
+            "default": 2,
+        },
+    )
+    for value in [2, 4, 6, 8, 10]:
+        assert tunable.in_range(value, check_quantization=True)
+        assert tunable.is_valid(value, check_quantization=True)
+
+    # Inside the numerical range, but not in any quantization bin.
+    assert tunable.in_range(5)
+    assert tunable.is_valid(5)
+    assert not tunable.in_range(5, check_quantization=True)
+    assert not tunable.is_valid(5, check_quantization=True)
+
+    # Special values can lie inside or outside the regular range.
+    for value in [-1, 3]:
+        assert not tunable.in_range(value, check_quantization=True)
+        assert tunable.is_valid(value, check_quantization=True)
+    assert not tunable.is_valid(11, check_quantization=True)
+
+
+def test_quantized_float_rounding() -> None:
+    """Accept harmless floating-point rounding without accepting off-grid values."""
+    tunable = Tunable(
+        name="test",
+        config={"type": "float", "range": [0, 1], "quantization_bins": 11, "default": 0},
+    )
+    assert tunable.in_range(0.3, check_quantization=True)
+    assert tunable.in_range(0.1 + 0.2, check_quantization=True)
+    assert not tunable.in_range(0.31, check_quantization=True)
+
+
+def test_quantized_integer_nondivisible_range() -> None:
+    """Validate against the existing integer bin generation semantics."""
+    tunable = Tunable(
+        name="test",
+        config={"type": "int", "range": [1, 12], "quantization_bins": 4, "default": 1},
+    )
+    assert list(tunable.quantized_values or []) == [1, 4, 7, 10]
+    assert tunable.in_range(10, check_quantization=True)
+    assert not tunable.in_range(12, check_quantization=True)
+    assert not tunable.in_range(4.5, check_quantization=True)
+
+
+def test_quantization_check_unquantized(
+    tunable_float: Tunable, tunable_categorical: Tunable
+) -> None:
+    """The optional flag does not change unquantized or categorical validation."""
+    assert tunable_float.in_range(0.31, check_quantization=True)
+    assert tunable_float.is_valid(0.31, check_quantization=True)
+    assert tunable_categorical.is_valid("Standard_B4ms", check_quantization=True)
+    assert not tunable_categorical.in_range("Standard_B4ms", check_quantization=True)
+
+
+def test_quantized_integer_more_bins_than_values() -> None:
+    """Over-specified bins cannot make valid integer values uncheckable."""
+    tunable = Tunable(
+        name="test",
+        config={"type": "int", "range": [0, 1], "quantization_bins": 3, "default": 0},
+    )
+    assert list(tunable.quantized_values or []) == [0, 1]
+    assert tunable.in_range(0, check_quantization=True)
+    assert tunable.is_valid(1, check_quantization=True)
+    assert not tunable.in_range(0.5, check_quantization=True)
+
+
+def test_quantized_float_large_offset_rounding() -> None:
+    """Allow representable floating point rounding at a large range offset."""
+    start = 1e9
+    tunable = Tunable(
+        name="test",
+        config={
+            "type": "float",
+            "range": [start, start + 1],
+            "quantization_bins": 11,
+            "default": start,
+        },
+    )
+    assert tunable.in_range((start + 0.1) + 0.2, check_quantization=True)
+    assert tunable.is_valid((start + 0.1) + 0.2, check_quantization=True)
+    assert not tunable.in_range(start + 0.35, check_quantization=True)

@@ -27,6 +27,7 @@ See Also
 
 import copy
 import logging
+import math
 from collections.abc import Iterable
 from typing import Any
 
@@ -403,7 +404,7 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
         self.value = value
         return prev_value != self._current_value
 
-    def is_valid(self, value: TunableValue) -> bool:
+    def is_valid(self, value: TunableValue, *, check_quantization: bool = False) -> bool:
         """
         Check if the value can be assigned to the Tunable.
 
@@ -411,6 +412,9 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
         ----------
         value : int | float | str
             Value to validate.
+        check_quantization : bool
+            Require numerical values to align with a quantization bin if configured.
+            Special values remain valid. By default, only range membership is checked.
 
         Returns
         -------
@@ -421,24 +425,62 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
             return value in self._values
         elif self.is_numerical and self._range:
             if isinstance(value, (int, float)):
-                return self.in_range(value) or value in self._special
+                return value in self._special or self.in_range(
+                    value, check_quantization=check_quantization
+                )
             else:
                 raise ValueError(f"Invalid value type for Tunable {self}: {value}={type(value)}")
         else:
             raise ValueError(f"Invalid parameter type: {self._type}")
 
-    def in_range(self, value: int | float | str | None) -> bool:
+    def in_range(
+        self, value: int | float | str | None, *, check_quantization: bool = False
+    ) -> bool:
         """
         Check if the value is within the range of the Tunable.
 
         Do *NOT* check for special values. Return False if the Tunable or value is
         categorical or None.
+
+        Parameters
+        ----------
+        value : int | float | str | None
+            Value to validate.
+        check_quantization : bool
+            Also require alignment with an available quantization bin, if configured.
+            By default, preserve the continuous range check.
+
+        Returns
+        -------
+        in_range : bool
+            True if the value is within the requested domain.
         """
-        return (
+        if not (
             isinstance(value, (float, int))
             and self.is_numerical
             and self._range is not None
-            and bool(self._range[0] <= value <= self._range[1])
+            and self._range[0] <= value <= self._range[1]
+        ):
+            return False
+        bins = self.quantization_bins
+        if not check_quantization or bins is None:
+            return True
+
+        quantized_values = self.quantized_values
+        assert quantized_values is not None
+        if self.type == "int":
+            # Use integer membership to avoid iterating over a large range.
+            return value == int(value) and int(value) in quantized_values
+
+        # linspace bins can incur rounding at the scale of the range endpoints.
+        # Allow a few representable steps even for a large offset, but keep the
+        # tolerance below half of the bin spacing so distinct bins do not overlap.
+        step = self.span / (bins - 1)
+        rounding = 2 * max(math.ulp(bound) for bound in self.range)
+        tolerance = min(step / 4, max(step * 1e-8, rounding))
+        return any(
+            math.isclose(value, quantized_value, rel_tol=0, abs_tol=tolerance)
+            for quantized_value in quantized_values
         )
 
     @property
@@ -843,11 +885,12 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
                 )
             )
         assert self.type == "int", f"Unhandled Tunable type: {self}"
-        return range(
-            int(num_range[0]),
-            int(num_range[1]) + 1,
-            int(self.span / (self.quantization_bins - 1)) if self.quantization_bins else 1,
+        # An integer grid cannot have a step smaller than one, even if more
+        # bins are requested than there are distinct integers in the range.
+        step = (
+            max(1, int(self.span / (self.quantization_bins - 1))) if self.quantization_bins else 1
         )
+        return range(int(num_range[0]), int(num_range[1]) + 1, step)
 
     @property
     def cardinality(self) -> int | None:
