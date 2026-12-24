@@ -27,6 +27,7 @@ See Also
 
 import copy
 import logging
+import math
 from collections.abc import Iterable
 from typing import Any
 
@@ -403,7 +404,7 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
         self.value = value
         return prev_value != self._current_value
 
-    def is_valid(self, value: TunableValue) -> bool:
+    def is_valid(self, value: TunableValue, *, check_quantization: bool = False) -> bool:
         """
         Check if the value can be assigned to the Tunable.
 
@@ -411,6 +412,9 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
         ----------
         value : int | float | str
             Value to validate.
+        check_quantization : bool
+            Require numerical values to align with a quantization bin if configured.
+            Special values remain valid. By default, only range membership is checked.
 
         Returns
         -------
@@ -421,24 +425,59 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
             return value in self._values
         elif self.is_numerical and self._range:
             if isinstance(value, (int, float)):
-                return self.in_range(value) or value in self._special
+                return value in self._special or self.in_range(
+                    value, check_quantization=check_quantization
+                )
             else:
                 raise ValueError(f"Invalid value type for Tunable {self}: {value}={type(value)}")
         else:
             raise ValueError(f"Invalid parameter type: {self._type}")
 
-    def in_range(self, value: int | float | str | None) -> bool:
+    def in_range(
+        self, value: int | float | str | None, *, check_quantization: bool = False
+    ) -> bool:
         """
         Check if the value is within the range of the Tunable.
 
         Do *NOT* check for special values. Return False if the Tunable or value is
         categorical or None.
+
+        Parameters
+        ----------
+        value : int | float | str | None
+            Value to validate.
+        check_quantization : bool
+            Also require alignment with an available quantization bin, if configured.
+            By default, preserve the continuous range check.
+
+        Returns
+        -------
+        in_range : bool
+            True if the value is within the requested domain.
         """
-        return (
+        if not (
             isinstance(value, (float, int))
             and self.is_numerical
             and self._range is not None
-            and bool(self._range[0] <= value <= self._range[1])
+            and self._range[0] <= value <= self._range[1]
+        ):
+            return False
+        if not check_quantization or self.quantization_bins is None:
+            return True
+
+        quantized_values = self.quantized_values
+        assert quantized_values is not None
+        if self.type == "int":
+            # Use integer membership to avoid iterating over a large range.
+            return value == int(value) and int(value) in quantized_values
+
+        # The bins are floating-point values from linspace. Use a small fraction
+        # of their spacing as absolute tolerance to allow for rounding without
+        # treating adjacent bins as equal (especially far from zero).
+        step = self.span / (self.quantization_bins - 1)
+        return any(
+            math.isclose(value, quantized_value, rel_tol=0, abs_tol=step * 1e-8)
+            for quantized_value in quantized_values
         )
 
     @property
