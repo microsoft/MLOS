@@ -462,7 +462,8 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
             and self._range[0] <= value <= self._range[1]
         ):
             return False
-        if not check_quantization or self.quantization_bins is None:
+        bins = self.quantization_bins
+        if not check_quantization or bins is None:
             return True
 
         quantized_values = self.quantized_values
@@ -471,12 +472,14 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
             # Use integer membership to avoid iterating over a large range.
             return value == int(value) and int(value) in quantized_values
 
-        # The bins are floating-point values from linspace. Use a small fraction
-        # of their spacing as absolute tolerance to allow for rounding without
-        # treating adjacent bins as equal (especially far from zero).
-        step = self.span / (self.quantization_bins - 1)
+        # linspace bins can incur rounding at the scale of the range endpoints.
+        # Allow a few representable steps even for a large offset, but keep the
+        # tolerance below half of the bin spacing so distinct bins do not overlap.
+        step = self.span / (bins - 1)
+        rounding = 2 * max(math.ulp(bound) for bound in self.range)
+        tolerance = min(step / 4, max(step * 1e-8, rounding))
         return any(
-            math.isclose(value, quantized_value, rel_tol=0, abs_tol=step * 1e-8)
+            math.isclose(value, quantized_value, rel_tol=0, abs_tol=tolerance)
             for quantized_value in quantized_values
         )
 
@@ -882,11 +885,12 @@ class Tunable:  # pylint: disable=too-many-instance-attributes,too-many-public-m
                 )
             )
         assert self.type == "int", f"Unhandled Tunable type: {self}"
-        return range(
-            int(num_range[0]),
-            int(num_range[1]) + 1,
-            int(self.span / (self.quantization_bins - 1)) if self.quantization_bins else 1,
+        # An integer grid cannot have a step smaller than one, even if more
+        # bins are requested than there are distinct integers in the range.
+        step = (
+            max(1, int(self.span / (self.quantization_bins - 1))) if self.quantization_bins else 1
         )
+        return range(int(num_range[0]), int(num_range[1]) + 1, step)
 
     @property
     def cardinality(self) -> int | None:

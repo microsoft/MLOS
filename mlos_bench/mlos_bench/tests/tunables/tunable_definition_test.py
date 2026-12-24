@@ -499,3 +499,32 @@ def test_quantization_check_unquantized(
     assert tunable_float.is_valid(0.31, check_quantization=True)
     assert tunable_categorical.is_valid("Standard_B4ms", check_quantization=True)
     assert not tunable_categorical.in_range("Standard_B4ms", check_quantization=True)
+
+
+def test_quantized_integer_more_bins_than_values() -> None:
+    """Over-specified bins cannot make valid integer values uncheckable."""
+    tunable = Tunable(
+        name="test",
+        config={"type": "int", "range": [0, 1], "quantization_bins": 3, "default": 0},
+    )
+    assert list(tunable.quantized_values or []) == [0, 1]
+    assert tunable.in_range(0, check_quantization=True)
+    assert tunable.is_valid(1, check_quantization=True)
+    assert not tunable.in_range(0.5, check_quantization=True)
+
+
+def test_quantized_float_large_offset_rounding() -> None:
+    """Allow representable floating point rounding at a large range offset."""
+    start = 1e9
+    tunable = Tunable(
+        name="test",
+        config={
+            "type": "float",
+            "range": [start, start + 1],
+            "quantization_bins": 11,
+            "default": start,
+        },
+    )
+    assert tunable.in_range((start + 0.1) + 0.2, check_quantization=True)
+    assert tunable.is_valid((start + 0.1) + 0.2, check_quantization=True)
+    assert not tunable.in_range(start + 0.35, check_quantization=True)
