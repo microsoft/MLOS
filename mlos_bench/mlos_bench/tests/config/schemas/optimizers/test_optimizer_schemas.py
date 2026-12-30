@@ -169,7 +169,9 @@ def test_optimizer_configs_with_extra_param(test_case_name: str) -> None:
 def test_optimizer_subschema_isolation(
     schema: ConfigSchema, module: str, class_name: str, qualified: bool
 ) -> None:
-    """The optimizer schemas accept both class aliases and reject foreign config fields."""
+    """The optimizer schemas accept both class aliases and reject foreign config
+    fields.
+    """
     prefix = f"mlos_bench.optimizers.{module}" if qualified else "mlos_bench.optimizers"
     config = {"class": f"{prefix}.{class_name}", "config": {"seed": 42}}
     schema.validate(config)
