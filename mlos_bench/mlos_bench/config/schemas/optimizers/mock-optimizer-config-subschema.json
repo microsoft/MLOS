@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/microsoft/MLOS/main/mlos_bench/mlos_bench/config/schemas/optimizers/mock-optimizer-config-subschema.json",
+    "title": "Mock Optimizer config",
+    "type": "object",
+    "properties": {
+        "class": {
+            "enum": [
+                "mlos_bench.optimizers.MockOptimizer",
+                "mlos_bench.optimizers.mock_optimizer.MockOptimizer"
+            ]
+        },
+        "config": {
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./optimizer-schema.json#/$defs/config_base_optimizer"
+                }
+            ],
+            "$comment": "disallow other properties",
+            "unevaluatedProperties": false
+        }
+    },
+    "required": [
+        "class"
+    ]
+}

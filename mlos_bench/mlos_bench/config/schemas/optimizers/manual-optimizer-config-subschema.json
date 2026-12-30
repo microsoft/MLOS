@@ -1,0 +1,45 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/microsoft/MLOS/main/mlos_bench/mlos_bench/config/schemas/optimizers/manual-optimizer-config-subschema.json",
+    "title": "Manual Optimizer config",
+    "type": "object",
+    "properties": {
+        "class": {
+            "enum": [
+                "mlos_bench.optimizers.ManualOptimizer",
+                "mlos_bench.optimizers.manual_optimizer.ManualOptimizer"
+            ]
+        },
+        "config": {
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./optimizer-schema.json#/$defs/config_base_optimizer"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "max_cycles": {
+                            "description": "The maximum number of cycles of tunable values to run the optimizer for.",
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "tunable_values_cycle": {
+                            "description": "The tunable values to cycle through.",
+                            "type": "array",
+                            "items": {
+                                "$ref": "../tunables/tunable-values-schema.json#/$defs/tunable_values_set"
+                            },
+                            "minItems": 1
+                        }
+                    }
+                }
+            ],
+            "$comment": "disallow other properties",
+            "unevaluatedProperties": false
+        }
+    },
+    "required": [
+        "class"
+    ]
+}
