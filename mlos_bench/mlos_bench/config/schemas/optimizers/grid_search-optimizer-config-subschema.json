@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/microsoft/MLOS/main/mlos_bench/mlos_bench/config/schemas/optimizers/grid_search-optimizer-config-subschema.json",
+    "title": "Grid Search Optimizer config",
+    "type": "object",
+    "properties": {
+        "class": {
+            "enum": [
+                "mlos_bench.optimizers.GridSearchOptimizer",
+                "mlos_bench.optimizers.grid_search_optimizer.GridSearchOptimizer"
+            ]
+        },
+        "config": {
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./optimizer-schema.json#/$defs/config_base_optimizer"
+                }
+            ],
+            "$comment": "disallow other properties",
+            "unevaluatedProperties": false
+        }
+    },
+    "required": [
+        "class"
+    ]
+}

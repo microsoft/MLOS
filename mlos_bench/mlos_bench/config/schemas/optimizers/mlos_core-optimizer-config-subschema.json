@@ -1,0 +1,32 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/microsoft/MLOS/main/mlos_bench/mlos_bench/config/schemas/optimizers/mlos_core-optimizer-config-subschema.json",
+    "title": "Mlos Core Optimizer config",
+    "type": "object",
+    "properties": {
+        "class": {
+            "enum": [
+                "mlos_bench.optimizers.MlosCoreOptimizer",
+                "mlos_bench.optimizers.mlos_core_optimizer.MlosCoreOptimizer"
+            ]
+        },
+        "config": {
+            "type": "object",
+            "allOf": [
+                {
+                    "$comment": "Allow all base optimizer configs",
+                    "$ref": "./optimizer-schema.json#/$defs/config_base_optimizer"
+                },
+                {
+                    "$comment": "Extend with properties specific to the mlos_core optimizer type by referencing another subschema file.",
+                    "$ref": "./mlos_core-optimizer-subschema.json"
+                }
+            ],
+            "$comment": "set unevaluatedProperties to false to prevent other properties from being allowed outside the combined set of valid documents $ref'ed above",
+            "unevaluatedProperties": false
+        }
+    },
+    "required": [
+        "class"
+    ]
+}

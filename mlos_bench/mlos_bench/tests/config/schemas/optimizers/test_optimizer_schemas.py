@@ -6,6 +6,7 @@
 
 from os import path
 
+import jsonschema
 import pytest
 
 from mlos_bench.config.schemas import ConfigSchema
@@ -151,6 +152,41 @@ def test_optimizer_configs_with_extra_param(test_case_name: str) -> None:
         TEST_CASES.by_type["good"][test_case_name],
         ConfigSchema.UNIFIED,
     )
+
+
+@pytest.mark.parametrize("schema", [ConfigSchema.OPTIMIZER, ConfigSchema.UNIFIED])
+@pytest.mark.parametrize(
+    "module,class_name",
+    [
+        ("grid_search_optimizer", "GridSearchOptimizer"),
+        ("manual_optimizer", "ManualOptimizer"),
+        ("mlos_core_optimizer", "MlosCoreOptimizer"),
+        ("mock_optimizer", "MockOptimizer"),
+        ("one_shot_optimizer", "OneShotOptimizer"),
+    ],
+)
+@pytest.mark.parametrize("qualified", [False, True])
+def test_optimizer_subschema_isolation(
+    schema: ConfigSchema, module: str, class_name: str, qualified: bool
+) -> None:
+    """The optimizer schemas accept both class aliases and reject foreign config fields."""
+    prefix = f"mlos_bench.optimizers.{module}" if qualified else "mlos_bench.optimizers"
+    config = {"class": f"{prefix}.{class_name}", "config": {"seed": 42}}
+    schema.validate(config)
+
+    for owner, key, value in [
+        ("ManualOptimizer", "max_cycles", 2),
+        ("MlosCoreOptimizer", "optimizer_type", "RANDOM"),
+    ]:
+        candidate = {
+            "class": config["class"],
+            "config": {"seed": 42, key: value},
+        }
+        if class_name == owner:
+            schema.validate(candidate)
+        else:
+            with pytest.raises(jsonschema.ValidationError):
+                schema.validate(candidate)
 
 
 if __name__ == "__main__":

@@ -82,7 +82,7 @@
 
         "config": {
             "description": "The optimizer specific config.",
-            "$comment": "Stub for optimizer specific config appended with condition statements below",
+            "$comment": "Stub for optimizer specific config extended by the optimizer subschemas below",
             "type": "object",
             "minProperties": 1
         }
@@ -91,164 +91,19 @@
 
     "oneOf": [
         {
-            "$comment": "Extensions to the allowed 'config' object properties when the optimizer is the mlos_core optimizer.",
-            "if": {
-                "properties": {
-                    "class": {
-                        "enum": [
-                            "mlos_bench.optimizers.MlosCoreOptimizer",
-                            "mlos_bench.optimizers.mlos_core_optimizer.MlosCoreOptimizer"
-                        ]
-                    }
-                },
-                "required": ["class"]
-            },
-            "then": {
-                "properties": {
-                    "config": {
-                        "type": "object",
-                        "allOf": [
-                            {
-                                "$comment": "Allow all base optimizer configs",
-                                "$ref": "#/$defs/config_base_optimizer"
-                            },
-                            {
-                                "$comment": "Extend with properties specific to the mlos_core optimizer type by referencing another subschema file.",
-                                "$ref": "./mlos_core-optimizer-subschema.json"
-                            }
-                        ],
-                        "$comment": "set unevaluatedProperties to false to prevent other properties from being allowed outside the combined set of valid documents $ref'ed above",
-                        "unevaluatedProperties": false
-                    }
-                },
-                "$comment": "Set 'else' to false to prevent it to defaulting to a valid document match."
-            },
-            "else": false
+            "$ref": "./mlos_core-optimizer-config-subschema.json"
         },
-
         {
-            "$comment": "extensions to the 'config' object properties when the mock optimizer is being used",
-            "if": {
-                "properties": {
-                    "class": {
-                        "enum": [
-                            "mlos_bench.optimizers.GridSearchOptimizer",
-                            "mlos_bench.optimizers.grid_search_optimizer.GridSearchOptimizer"
-                        ]
-                    }
-                },
-                "required": ["class"]
-            },
-            "then": {
-                "properties": {
-                    "config": {
-                        "type": "object",
-                        "allOf": [{ "$ref": "#/$defs/config_base_optimizer" }],
-                        "$comment": "disallow other properties",
-                        "unevaluatedProperties": false
-                    }
-                }
-            },
-            "else": false
+            "$ref": "./grid_search-optimizer-config-subschema.json"
         },
-
         {
-            "$comment": "extensions to the 'config' object properties when the mock optimizer is being used",
-            "if": {
-                "properties": {
-                    "class": {
-                        "enum": [
-                            "mlos_bench.optimizers.MockOptimizer",
-                            "mlos_bench.optimizers.mock_optimizer.MockOptimizer"
-                        ]
-                    }
-                },
-                "required": ["class"]
-            },
-            "then": {
-                "properties": {
-                    "config": {
-                        "type": "object",
-                        "allOf": [{ "$ref": "#/$defs/config_base_optimizer" }],
-                        "$comment": "disallow other properties",
-                        "unevaluatedProperties": false
-                    }
-                }
-            },
-            "else": false
+            "$ref": "./mock-optimizer-config-subschema.json"
         },
-
         {
-            "$comment": "extensions to the 'config' object properties when the one shot optimizer is being used",
-            "if": {
-                "properties": {
-                    "class": {
-                        "enum": [
-                            "mlos_bench.optimizers.OneShotOptimizer",
-                            "mlos_bench.optimizers.one_shot_optimizer.OneShotOptimizer"
-                        ]
-                    }
-                },
-                "required": ["class"]
-            },
-            "then": {
-                "properties": {
-                    "config": {
-                        "type": "object",
-                        "allOf": [
-                            { "$ref": "#/$defs/config_base_optimizer" }
-                        ],
-                        "unevaluatedProperties": false
-                    }
-                }
-            },
-            "else": false
+            "$ref": "./one_shot-optimizer-config-subschema.json"
         },
-
         {
-            "$comment": "extensions to the 'config' object properties when the manual optimizer is being used",
-            "if": {
-                "properties": {
-                    "class": {
-                        "enum": [
-                            "mlos_bench.optimizers.ManualOptimizer",
-                            "mlos_bench.optimizers.manual_optimizer.ManualOptimizer"
-                        ]
-                    }
-                },
-                "required": ["class"]
-            },
-            "then": {
-                "properties": {
-                    "config": {
-                        "type": "object",
-                        "allOf": [
-                            { "$ref": "#/$defs/config_base_optimizer" },
-                            {
-                                "type": "object",
-                                "properties": {
-                                    "max_cycles": {
-                                        "description": "The maximum number of cycles of tunable values to run the optimizer for.",
-                                        "type": "integer",
-                                        "minimum": 1
-                                    },
-                                    "tunable_values_cycle": {
-                                        "description": "The tunable values to cycle through.",
-                                        "type": "array",
-                                        "items": {
-                                            "$ref": "../tunables/tunable-values-schema.json#/$defs/tunable_values_set"
-                                        },
-                                        "minItems": 1
-                                    }
-                                }
-                            }
-                        ],
-                        "$comment": "disallow other properties",
-                        "unevaluatedProperties": false
-                    }
-                }
-            },
-            "else": false
+            "$ref": "./manual-optimizer-config-subschema.json"
         }
     ],
     "unevaluatedProperties": false

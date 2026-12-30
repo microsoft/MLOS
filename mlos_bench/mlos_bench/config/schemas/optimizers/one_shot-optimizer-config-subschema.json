@@ -1,0 +1,26 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/microsoft/MLOS/main/mlos_bench/mlos_bench/config/schemas/optimizers/one_shot-optimizer-config-subschema.json",
+    "title": "One Shot Optimizer config",
+    "type": "object",
+    "properties": {
+        "class": {
+            "enum": [
+                "mlos_bench.optimizers.OneShotOptimizer",
+                "mlos_bench.optimizers.one_shot_optimizer.OneShotOptimizer"
+            ]
+        },
+        "config": {
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "./optimizer-schema.json#/$defs/config_base_optimizer"
+                }
+            ],
+            "unevaluatedProperties": false
+        }
+    },
+    "required": [
+        "class"
+    ]
+}
